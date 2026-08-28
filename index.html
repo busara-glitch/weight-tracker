@@ -213,7 +213,7 @@
   </div>
 
   <div class="footnote">
-    แตะกล่องสี่เหลี่ยมเพื่อทำเครื่องหมายว่าสำเร็จ ใช้เมนูใต้แต่ละรายการเพื่อระบุกิจกรรม/เวลา/เมนูอาหารของวันนั้น ข้อมูลบันทึกไว้ในเครื่องนี้และซิงก์ไป Google Sheet โดยอัตโนมัติ หากรู้สึกอ่อนเพลียหรือมีอาการผิดปกติ ให้ปรับแผนลง และปรึกษาแพทย์/นักโภชนาการ
+    แตะกล่องสี่เหลี่ยมเพื่อทำเครื่องหมายว่าสำเร็จ ใช้เมนูใต้แต่ละรายการเพื่อระบุกิจกรรม/เวลา/เมนูอาหารของวันนั้น รุ่นนี้เก็บข้อมูลทั้งหมดใน Google Sheet เท่านั้น (ไม่บันทึกในเครื่อง) ต้องมีอินเทอร์เน็ตเพื่อบันทึก/โหลดข้อมูล หากรู้สึกอ่อนเพลียหรือมีอาการผิดปกติ ให้ปรับแผนลง และปรึกษาแพทย์/นักโภชนาการ
   </div>
   <button class="resetlink" id="resetBtn">ล้างข้อมูลทั้งหมด</button>
 
@@ -365,35 +365,24 @@ function weekAverage(week){
 }
 
 async function loadAll(){
-  try{ const r = await window.storage.get('all-checks', false); if(r && r.value) allChecks = JSON.parse(r.value); }catch(e){ allChecks = {}; }
-  try{ const r = await window.storage.get('all-weights', false); if(r && r.value) dailyWeights = JSON.parse(r.value); }catch(e){ dailyWeights = {}; }
-  try{ const r = await window.storage.get('all-exercise', false); if(r && r.value) dailyExercise = JSON.parse(r.value); }catch(e){ dailyExercise = {}; }
-  try{ const r = await window.storage.get('all-meals', false); if(r && r.value) dailyMeals = JSON.parse(r.value); }catch(e){ dailyMeals = {}; }
-  try{ const r = await window.storage.get('start-date', false); if(r && r.value) startDate = r.value; }catch(e){ /* keep default */ }
-  try{ const r = await window.storage.get('plan-weeks', false); if(r && r.value) TOTAL_WEEKS = parseInt(r.value, 10) || TOTAL_WEEKS; }catch(e){ /* keep default */ }
-  try{ const r = await window.storage.get('target-weight', false); if(r && r.value) END_W = parseFloat(r.value) || END_W; }catch(e){ /* keep default */ }
-  try{ const r = await window.storage.get('start-weight', false); if(r && r.value) START_W = parseFloat(r.value) || START_W; }catch(e){ /* keep default */ }
+  // Data (checks/weights/exercise/meals) is NOT loaded from local storage in this
+  // standalone build — it lives only in the Google Sheet. init() calls pullFromSheet()
+  // to populate everything before the first render.
+  try{ startDate = localStorage.getItem('start-date') || startDate; }catch(e){}
+  try{ const v = localStorage.getItem('plan-weeks'); if(v) TOTAL_WEEKS = parseInt(v,10) || TOTAL_WEEKS; }catch(e){}
+  try{ const v = localStorage.getItem('target-weight'); if(v) END_W = parseFloat(v) || END_W; }catch(e){}
+  try{ const v = localStorage.getItem('start-weight'); if(v) START_W = parseFloat(v) || START_W; }catch(e){}
 }
 
-function saveChecks(){
-  clearTimeout(saveQueued);
-  saveQueued = setTimeout(async () => {
-    try{ await window.storage.set('all-checks', JSON.stringify(allChecks), false); }
-    catch(e){ console.error('save failed', e); }
-  }, 300);
-}
-async function saveWeights(){
-  try{ await window.storage.set('all-weights', JSON.stringify(dailyWeights), false); }
-  catch(e){ console.error('save failed', e); throw e; }
-}
-async function saveExercise(){
-  try{ await window.storage.set('all-exercise', JSON.stringify(dailyExercise), false); }
-  catch(e){ console.error('save failed', e); }
-}
-async function saveMeals(){
-  try{ await window.storage.set('all-meals', JSON.stringify(dailyMeals), false); }
-  catch(e){ console.error('save failed', e); }
-}
+// Checklist/weight/exercise/meal changes are pushed straight to the Google Sheet
+// (see pushDayToSheet) — there is no local persistence layer in this build.
+function saveChecks(){ /* no-op: pushDayToSheet() handles persistence */ }
+async function saveWeights(){ /* no-op: pushDayToSheet() handles persistence */ }
+async function saveExercise(){ /* no-op: pushDayToSheet() handles persistence */ }
+async function saveMeals(){ /* no-op: pushDayToSheet() handles persistence */ }
+
+// Settings (plan dates/weights) are device-local preferences, kept in localStorage
+// since they're not part of the Sheet's per-day row schema.
 async function pushConfigToSheet(entries){
   if(!SHEET_API_URL) return;
   try{
@@ -411,7 +400,10 @@ async function pullConfigFromSheet(){
     const res = await fetch(SHEET_API_URL + '?config=1', { method: 'GET' });
     const data = await res.json();
     if(data && data.ok && data.config){
-      if(data.config.startDate) startDate = data.config.startDate;
+      if(data.config.startDate) {
+        const raw = String(data.config.startDate);
+        startDate = raw.match(/^\d{4}-\d{2}-\d{2}/) ? raw.substring(0,10) : raw;
+      }
       if(data.config.planWeeks) TOTAL_WEEKS = parseInt(data.config.planWeeks,10) || TOTAL_WEEKS;
       if(data.config.startWeight) START_W = parseFloat(data.config.startWeight) || START_W;
       if(data.config.targetWeight) END_W = parseFloat(data.config.targetWeight) || END_W;
@@ -419,26 +411,10 @@ async function pullConfigFromSheet(){
   }catch(e){ console.error('config pull failed', e); }
 }
 
-async function saveStartDate(){
-  try{ await window.storage.set('start-date', startDate, false); }
-  catch(e){ console.error('save failed', e); }
-  pushConfigToSheet({ startDate });
-}
-async function savePlanWeeks(){
-  try{ await window.storage.set('plan-weeks', String(TOTAL_WEEKS), false); }
-  catch(e){ console.error('save failed', e); }
-  pushConfigToSheet({ planWeeks: TOTAL_WEEKS });
-}
-async function saveTargetWeight(){
-  try{ await window.storage.set('target-weight', String(END_W), false); }
-  catch(e){ console.error('save failed', e); }
-  pushConfigToSheet({ targetWeight: END_W });
-}
-async function saveStartWeight(){
-  try{ await window.storage.set('start-weight', String(START_W), false); }
-  catch(e){ console.error('save failed', e); }
-  pushConfigToSheet({ startWeight: START_W });
-}
+async function saveStartDate(){ try{ localStorage.setItem('start-date', startDate); }catch(e){} pushConfigToSheet({ startDate }); }
+async function savePlanWeeks(){ try{ localStorage.setItem('plan-weeks', String(TOTAL_WEEKS)); }catch(e){} pushConfigToSheet({ planWeeks: TOTAL_WEEKS }); }
+async function saveTargetWeight(){ try{ localStorage.setItem('target-weight', String(END_W)); }catch(e){} pushConfigToSheet({ targetWeight: END_W }); }
+async function saveStartWeight(){ try{ localStorage.setItem('start-weight', String(START_W)); }catch(e){} pushConfigToSheet({ startWeight: START_W }); }
 
 // ---- Google Sheets sync ----
 function exLabel(e){ return e && e.type ? e.type : ''; }
@@ -465,7 +441,8 @@ function buildRowValues(week, day){
     'มื้อกลางวัน': mealLabel(meal.b2),
     'มื้อเย็น': mealLabel(meal.b3),
     'งานสำเร็จ': doneIds.length,
-    'งานทั้งหมด': DAY_TASKS[day].length
+    'งานทั้งหมด': DAY_TASKS[day].length,
+    'รายการที่ทำสำเร็จ (ids)': doneIds.join(' ')
   };
 }
 
@@ -522,6 +499,13 @@ async function pullFromSheet(){
         if(b1) dailyMeals[key].b1 = { choice: b1, custom: '' };
         if(b2) dailyMeals[key].b2 = { choice: b2, custom: '' };
         if(b3) dailyMeals[key].b3 = { choice: b3, custom: '' };
+      }
+      const idsStr = row['รายการที่ทำสำเร็จ (ids)'];
+      if(idsStr){
+        const ids = String(idsStr).split(' ').filter(Boolean);
+        const dayCheck = {};
+        ids.forEach(id => { dayCheck[id] = true; });
+        allChecks[key] = dayCheck;
       }
     });
     await saveWeights();
@@ -752,7 +736,7 @@ function renderWeightInput(){
   document.getElementById('weightInput').value = v !== undefined ? v : '';
   const total = Object.keys(dailyWeights).length;
   const dbg = document.getElementById('debugLine');
-  if(dbg) dbg.textContent = `บันทึกในเครื่องแล้วทั้งหมด ${total} วัน`;
+  if(dbg) dbg.textContent = `มีข้อมูลน้ำหนักทั้งหมด ${total} วัน (เก็บใน Google Sheet)`;
 }
 
 function renderWeekSummary(){
@@ -990,35 +974,26 @@ document.getElementById('syncBtn').onclick = async () => {
 };
 
 document.getElementById('resetBtn').onclick = async () => {
-  if(!confirm('ล้างข้อมูลการติดตามทั้งหมด? การกระทำนี้ไม่สามารถย้อนกลับได้')) return;
-  try{
-    try{ await window.storage.delete('all-checks', false); }catch(e){}
-    try{ await window.storage.delete('all-weights', false); }catch(e){}
-    try{ await window.storage.delete('all-exercise', false); }catch(e){}
-    try{ await window.storage.delete('all-meals', false); }catch(e){}
-    allChecks = {}; dailyWeights = {}; dailyExercise = {}; dailyMeals = {};
-    state = {week:1, day:0};
-    await renderWeek();
-    renderChart();
-  }catch(e){ alert('ล้างข้อมูลไม่สำเร็จ'); }
+  if(!confirm('ล้างข้อมูลที่แสดงในหน้านี้ (ไม่ได้ลบแถวใน Google Sheet — ต้องลบเองในชีตถ้าต้องการ)? ')) return;
+  allChecks = {}; dailyWeights = {}; dailyExercise = {}; dailyMeals = {};
+  state = {week:1, day:0};
+  await renderWeek();
+  renderChart();
 };
 
 async function init(){
   await loadAll();
-  await pullConfigFromSheet(); // sheet-side config (if set) takes priority over local values
+  await pullConfigFromSheet(); // sheet-side config (if set) takes priority over localStorage
   document.getElementById('startDateInput').value = startDate;
   document.getElementById('planWeeksInput').value = TOTAL_WEEKS;
   document.getElementById('startWeightInput').value = START_W;
   document.getElementById('targetWeightInput').value = END_W;
   updateHeaderSub();
+  // This build has no local cache — the Google Sheet is the only source of truth,
+  // so pull it before the first render.
+  await pullFromSheet();
   await renderWeek();
   renderChart();
-  // Pull the latest from the sheet on open, in case it was edited directly there
-  const result = await pullFromSheet();
-  if(result && result.ok){
-    await renderWeek();
-    renderChart();
-  }
 }
 init();
 </script>
