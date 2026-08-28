@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ตัวติดตามลดน้ำหนัก</title>
+<style>
+  :root{
+    --bg: #F6F5F1;
+    --panel: #FFFFFF;
+    --ink: #2B322C;
+    --muted: #6B7268;
+    --sage: #5C7A6B;
+    --sage-deep: #3F5A4C;
+    --clay: #C97A5C;
+    --line: #E4E1D8;
+    --track-bg: #EBE8DE;
+    --radius: 14px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family: 'Sarabun', 'Noto Sans Thai', 'TH Sarabun New', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding-bottom: 40px;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:18px 20px 8px;}
+
+  header.top{display:flex; align-items:baseline; justify-content:space-between; margin-bottom: 14px;}
+  header.top h1{font-size: 20px; font-weight:700; margin:0; letter-spacing:0.2px;}
+  header.top .sub{font-size:12px; color:var(--muted);}
+
+  .card{background:var(--panel); border-radius: var(--radius); padding:16px; margin-bottom:14px; border:1px solid var(--line);}
+
+  .startdaterow{display:flex; gap:8px; align-items:center; margin-bottom:10px;}
+  .startdaterow label{font-size:11.5px; color:var(--muted); flex:none; width:88px;}
+  .startdaterow input{
+    flex:1; padding:9px 10px; border-radius:9px; border:1px solid var(--line);
+    font-size:13.5px; font-family:inherit; background:var(--bg); color:var(--ink);
+  }
+
+  .weeknav{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;}
+  .weeknav button{width:36px; height:36px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--sage-deep); font-size:16px; cursor:pointer;}
+  .weeknav button:active{background:var(--track-bg);}
+  .weeknav .label{font-size:15px; font-weight:600; text-align:center;}
+  .weeknav .label small{display:block; font-weight:400; color:var(--muted); font-size:11px; margin-top:2px;}
+
+  .ringrow{display:flex; align-items:center; gap:16px;}
+  .ring{position:relative; width:76px; height:76px; flex:none;}
+  .ring svg{transform:rotate(-90deg);}
+  .ring .pct{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:700; color:var(--sage-deep);}
+  .ringinfo{font-size:13px; color:var(--muted); line-height:1.5;}
+  .ringinfo b{color:var(--ink); font-weight:600;}
+
+  .daytabs{display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; margin-bottom:14px; -webkit-overflow-scrolling: touch;}
+  .daytabs button{flex:none; padding:8px 12px; border-radius:999px; border:1px solid var(--line); background:var(--panel); font-size:13px; color:var(--muted); cursor:pointer; position:relative;}
+  .daytabs button.active{background:var(--sage-deep); color:#fff; border-color:var(--sage-deep);}
+  .daytabs button .dot{display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--clay); margin-left:5px; vertical-align:middle;}
+  .daydate{font-size:12px; color:var(--muted); margin:-8px 0 12px; text-align:center;}
+
+  .tasklist{display:flex; flex-direction:column; gap:8px;}
+  .task{padding:11px 12px; border-radius:10px; background:var(--bg); border:1px solid var(--line);}
+  .task.done{background: #EEF3EE; border-color:#CFDED4;}
+  .taskhead{display:flex; align-items:center; gap:12px; cursor:pointer; user-select:none;}
+  .task .box{width:22px; height:22px; border-radius:6px; border:2px solid var(--sage); flex:none; display:flex; align-items:center; justify-content:center;}
+  .task.done .box{background:var(--sage); border-color:var(--sage);}
+  .task.done .box:after{content:'✓'; color:#fff; font-size:13px; font-weight:700;}
+  .task .txt{flex:1;}
+  .task .ttl{font-size:14px; font-weight:600;}
+  .task.done .ttl{color:var(--sage-deep);}
+  .task .tm{font-size:11.5px; color:var(--muted); margin-top:1px;}
+  .task .menu{font-size:12px; color:var(--muted); margin-top:3px; line-height:1.4;}
+
+  .taskedit{margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); display:flex; flex-wrap:wrap; gap:6px;}
+  .taskedit select, .taskedit input{
+    padding:8px 9px; border-radius:8px; border:1px solid var(--line);
+    font-size:12.5px; font-family:inherit; background:#fff; color:var(--ink);
+  }
+  .taskedit .full{flex:1 1 100%;}
+  .taskedit .grow{flex:1 1 100px;}
+  .taskedit .time{flex:0 0 88px;}
+  .taskedit .dur{flex:0 0 96px;}
+
+  .sectionlabel{font-size:11px; text-transform:uppercase; letter-spacing:0.6px; color:var(--muted); margin:16px 0 8px; font-weight:600;}
+  .sectionlabel:first-child{margin-top:0;}
+
+  .weightrow{display:flex; gap:10px; align-items:center;}
+  .weightrow input{flex:1; padding:11px 12px; border-radius:10px; border:1px solid var(--line); font-size:16px; font-family:inherit; background:var(--bg); color:var(--ink);}
+  .weightrow button{padding:11px 16px; border-radius:10px; border:none; background:var(--sage-deep); color:#fff; font-size:14px; font-weight:600; cursor:pointer;}
+  .weightrow button:disabled{opacity:0.4;}
+  .savedmsg{font-size:12px; color:var(--sage-deep); margin-top:8px; height:14px;}
+  .debugline{font-size:10.5px; color:#B9B4A6; margin-top:2px;}
+  .exportbtn{width:100%; margin-top:12px; padding:11px; border-radius:10px; border:1px solid var(--sage-deep); background:#fff; color:var(--sage-deep); font-size:13.5px; font-weight:600; cursor:pointer; font-family:inherit;}
+  .exportbtn:active{background:#EEF3EE;}
+
+  .statgrid{display:flex; gap:10px; margin-top:12px;}
+  .stat{flex:1; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 12px; text-align:center;}
+  .stat .v{font-size:17px; font-weight:700; color:var(--sage-deep);}
+  .stat .l{font-size:10.5px; color:var(--muted); margin-top:2px;}
+
+  .weekavg{display:flex; align-items:baseline; gap:8px; margin-bottom:12px;}
+  .weekavg-num{font-size:28px; font-weight:700; color:var(--sage-deep);}
+  .weekavg-lbl{font-size:12px; color:var(--muted); line-height:1.4;}
+  .minigrid{display:flex; gap:6px;}
+  .minicell{flex:1; text-align:center; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:7px 2px;}
+  .minicell .d{font-size:10px; color:var(--muted);}
+  .minicell .v{font-size:12.5px; font-weight:600; margin-top:3px; color:var(--ink);}
+  .minicell.empty .v{color:#C7C3B7;}
+  .minicell.today{border-color:var(--sage); background:#EEF3EE;}
+
+  .charttitle{font-size:14px; font-weight:700; margin-bottom:10px;}
+  #chart{display:block; width:100%; aspect-ratio: 480 / 230; height:auto;}
+  .chartempty{font-size:12px; fill:#9AA096;}
+  .chartlegend{display:flex; gap:14px; font-size:11.5px; color:var(--muted); margin-top:8px;}
+  .chartlegend span{display:inline-flex; align-items:center; gap:5px;}
+  .chartlegend i{width:10px; height:10px; border-radius:50%; display:inline-block;}
+
+  .footnote{font-size:11.5px; color:var(--muted); line-height:1.6; padding:0 4px;}
+  .resetlink{display:block; text-align:center; font-size:12px; color:var(--muted); margin-top:18px; text-decoration:underline; cursor:pointer; background:none; border:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <h1>ตัวติดตามลดน้ำหนัก</h1>
+      <div class="sub" id="headerSub">IF 16:8 · 09:30–17:30 น. · เป้าหมาย 47.5 กก.</div>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="startdaterow">
+      <label>วันที่เริ่มแผน</label>
+      <input type="date" id="startDateInput">
+    </div>
+    <div class="startdaterow">
+      <label>ระยะเวลาแผน</label>
+      <input type="text" inputmode="numeric" id="planWeeksInput" placeholder="จำนวนสัปดาห์ เช่น 20">
+    </div>
+    <div class="startdaterow">
+      <label>น้ำหนักเริ่มต้น</label>
+      <input type="text" inputmode="decimal" id="startWeightInput" placeholder="กก. เช่น 64.1">
+    </div>
+    <div class="startdaterow">
+      <label>น้ำหนักเป้าหมาย</label>
+      <input type="text" inputmode="decimal" id="targetWeightInput" placeholder="กก. เช่น 47.5">
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="weeknav">
+      <button id="prevWeek">‹</button>
+      <div class="label" id="weekLabel">สัปดาห์ 1<small id="weekSub"></small></div>
+      <button id="nextWeek">›</button>
+    </div>
+    <div class="ringrow">
+      <div class="ring">
+        <svg width="76" height="76" viewBox="0 0 76 76">
+          <circle cx="38" cy="38" r="32" fill="none" stroke="#EBE8DE" stroke-width="8"/>
+          <circle id="ringProgress" cx="38" cy="38" r="32" fill="none" stroke="#5C7A6B" stroke-width="8"
+            stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="201"/>
+        </svg>
+        <div class="pct" id="ringPct">0%</div>
+      </div>
+      <div class="ringinfo">
+        ทำสำเร็จสัปดาห์นี้ <b id="doneCount">0/49</b> รายการ<br>
+        (7 รายการ × 7 วัน)
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="daytabs" id="dayTabs"></div>
+    <div class="daydate" id="dayDate"></div>
+    <div class="tasklist" id="taskList"></div>
+
+    <div class="sectionlabel">น้ำหนักเช้าวันนี้</div>
+    <div class="weightrow">
+      <input type="text" inputmode="decimal" id="weightInput" placeholder="เช่น 63.8 กก.">
+      <button id="saveWeight">บันทึก</button>
+    </div>
+    <div class="savedmsg" id="savedMsg"></div>
+    <div class="debugline" id="debugLine"></div>
+  </div>
+
+  <div class="card">
+    <div class="sectionlabel" style="margin-top:0;">สรุปน้ำหนักสัปดาห์นี้</div>
+    <div class="weekavg">
+      <div class="weekavg-num" id="weekAvgNum">–</div>
+      <div class="weekavg-lbl">ค่าเฉลี่ย (กก.) จาก <span id="weekAvgCount">0</span>/7 วันที่บันทึก</div>
+    </div>
+    <div class="minigrid" id="miniGrid"></div>
+  </div>
+
+  <div class="card">
+    <div class="charttitle">แนวโน้มน้ำหนัก เทียบเป้าหมาย</div>
+    <svg id="chart" width="100%" height="230" viewBox="0 0 480 230" preserveAspectRatio="none"></svg>
+    <div class="chartlegend">
+      <span><i style="background:#5C7A6B"></i> น้ำหนักจริง</span>
+      <span><i style="background:#C97A5C"></i> เป้าหมาย</span>
+    </div>
+    <div class="statgrid">
+      <div class="stat"><div class="v" id="statCurrent">–</div><div class="l">ล่าสุด (กก.)</div></div>
+      <div class="stat"><div class="v" id="statLost">–</div><div class="l">ลดไปแล้ว (กก.)</div></div>
+      <div class="stat"><div class="v" id="statLeft">–</div><div class="l">เหลืออีก (กก.)</div></div>
+    </div>
+    <button class="exportbtn" id="exportBtn">ส่งออกข้อมูลเป็น CSV</button>
+    <button class="exportbtn" id="syncBtn">ซิงก์จาก Google Sheet</button>
+    <div class="savedmsg" id="syncMsg"></div>
+  </div>
+
+  <div class="footnote">
+    แตะกล่องสี่เหลี่ยมเพื่อทำเครื่องหมายว่าสำเร็จ ใช้เมนูใต้แต่ละรายการเพื่อระบุกิจกรรม/เวลา/เมนูอาหารของวันนั้น รุ่นนี้เก็บข้อมูลทั้งหมดใน Google Sheet เท่านั้น (ไม่บันทึกในเครื่อง) ต้องมีอินเทอร์เน็ตเพื่อบันทึก/โหลดข้อมูล หากรู้สึกอ่อนเพลียหรือมีอาการผิดปกติ ให้ปรับแผนลง และปรึกษาแพทย์/นักโภชนาการ
+  </div>
+  <button class="resetlink" id="resetBtn">ล้างข้อมูลทั้งหมด</button>
+
+</div>
+
+<script>
+const SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbxkuCuIkYTpJasuILzszxeYrerDSPZnS7r3xoTJd-zDzZ9VB4Gy5eGX9rVNxlg3A9al4A/exec';
+let TOTAL_WEEKS = 20; // planned duration (weeks) — editable, used for the target-line rate
+const NAV_MAX_WEEKS = 520; // soft ceiling so logging can continue indefinitely (10 years)
+let START_W = 64.1; // starting weight — editable
+let END_W = 47.5; // target weight — editable
+const DAYS = ["จันทร์","อังคาร","พุธ","พฤหัสฯ","ศุกร์","เสาร์","อาทิตย์"];
+
+const EXERCISE_TYPES = ['ว่ายน้ำ (โซน 1-2)','เวทเทรนนิ่ง','คาร์ดิโอเบา (เดิน/ปั่นจักรยาน)','ยืดเหยียด','พักเต็มที่'];
+
+// Clean type (matching EXERCISE_TYPES) recommended for each day/slot, used to mark the datalist option
+const RECOMMENDED_TYPE = {
+  0: { am:'คาร์ดิโอเบา (เดิน/ปั่นจักรยาน)', pm:'ว่ายน้ำ (โซน 1-2)' },
+  1: { am:'คาร์ดิโอเบา (เดิน/ปั่นจักรยาน)', pm:'ยืดเหยียด' },
+  2: { am:'คาร์ดิโอเบา (เดิน/ปั่นจักรยาน)', pm:'ว่ายน้ำ (โซน 1-2)' },
+  3: { am:'พักเต็มที่', pm:'คาร์ดิโอเบา (เดิน/ปั่นจักรยาน)' },
+  4: { am:'คาร์ดิโอเบา (เดิน/ปั่นจักรยาน)', pm:'ว่ายน้ำ (โซน 1-2)' },
+  5: { am:'คาร์ดิโอเบา (เดิน/ปั่นจักรยาน)', pm:'พักเต็มที่' },
+  6: { am:'พักเต็มที่', pm:'พักเต็มที่' },
+};
+
+// Suggested duration text per day/slot, shown alongside the recommended type
+const RECOMMENDED_DURATION = {
+  0: { am:'20-30 นาที', pm:'20-25 นาที' },
+  1: { am:'20 นาที', pm:'15 นาที' },
+  2: { am:'30 นาที', pm:'20-25 นาที' },
+  3: { am:'', pm:'20 นาที' },
+  4: { am:'30 นาที', pm:'20-25 นาที' },
+  5: { am:'40-45 นาที', pm:'' },
+  6: { am:'', pm:'' },
+};
+
+const MEAL_OPTIONS = {
+  b1: ['ไข่ต้ม 2 ฟอง + ข้าวกล้อง','โจ๊กอกไก่ + ผลไม้ 1 ลูก','ไข่ต้ม 3 ฟอง + น้ำเต้าหู้ไม่หวาน','อื่นๆ'],
+  b2: ['อกไก่/ปลาย่าง + สลัด + ข้าวไรซ์เบอร์รี่ผสมลูกเดือย','อกไก่ต้ม + ผักนึ่ง + ข้าวกล้อง','ปลาย่าง + ผักลวก + ข้าวไรซ์เบอร์รี่ผสมลูกเดือย','อื่นๆ'],
+  b3: ['ปลานึ่ง/อกไก่ต้ม + ผักลวก (หลังออกกำลังกาย)','ต้มยำ/แกงส้ม/สุกี้น้ำ','โปรตีนเชค + ผักสด','อื่นๆ']
+};
+
+const DAY_TASKS = {
+  0: [ // Mon
+    {id:'am', ttl:'คาร์ดิโอเบา ๆ', tm:'06:00–07:00', menu:'เดินเร็ว/คาร์ดิโอเบา 20-30 นาที'},
+    {id:'b1', ttl:'มื้อเช้า', tm:'09:30', menu:'โปรตีนสูง + คาร์บเชิงซ้อน'},
+    {id:'vitam', ttl:'วิตามิน C + โฟเลต', tm:'09:30', menu:'ทานพร้อมมื้อเช้า'},
+    {id:'b2', ttl:'มื้อกลางวัน', tm:'12:00', menu:'โปรตีน + ผัก + ข้าวกล้อง'},
+    {id:'vitpm', ttl:'วิตามิน D2-K3, น้ำมันตับปลา, E, Zinc, CoQ10', tm:'12:00', menu:'ทานพร้อมมื้อกลางวัน (มีไขมัน ช่วยดูดซึม)'},
+    {id:'pm', ttl:'ว่ายน้ำเบา ๆ (โซน 1-2)', tm:'16:00–17:00', menu:'ว่ายท่ากบ/ฟรีสไตล์ช้าๆ คุม HR ไม่เกิน 127 bpm'},
+    {id:'b3', ttl:'มื้อเย็น', tm:'17:00–17:30', menu:'โปรตีนสูง (ฟื้นฟูกล้ามเนื้อ) + ผัก ทานหลังออกกำลังกาย'},
+  ],
+  1: [
+    {id:'am', ttl:'เดินเร็วเบา ๆ', tm:'06:00–07:00', menu:'เดินเร็ว 20 นาที'},
+    {id:'b1', ttl:'มื้อเช้า', tm:'09:30', menu:'โปรตีนสูง + คาร์บ'},
+    {id:'vitam', ttl:'วิตามิน C + โฟเลต', tm:'09:30', menu:'ทานพร้อมมื้อเช้า'},
+    {id:'b2', ttl:'มื้อกลางวัน', tm:'12:00', menu:'โปรตีน + ผัก + ข้าวกล้อง'},
+    {id:'vitpm', ttl:'วิตามิน D2-K3, น้ำมันตับปลา, E, Zinc, CoQ10', tm:'12:00', menu:'ทานพร้อมมื้อกลางวัน (มีไขมัน ช่วยดูดซึม)'},
+    {id:'pm', ttl:'พัก / ยืดเหยียด', tm:'16:00–17:00', menu:'ยืดเหยียดกล้ามเนื้อทั่วตัว'},
+    {id:'b3', ttl:'มื้อเย็น', tm:'17:00–17:30', menu:'โปรตีน + ผัก'},
+  ],
+  2: [
+    {id:'am', ttl:'คาร์ดิโอเบา ๆ', tm:'06:00–07:00', menu:'เดินเร็ว/คาร์ดิโอ 30 นาที'},
+    {id:'b1', ttl:'มื้อเช้า', tm:'09:30', menu:'โปรตีนสูง + คาร์บ'},
+    {id:'vitam', ttl:'วิตามิน C + โฟเลต', tm:'09:30', menu:'ทานพร้อมมื้อเช้า'},
+    {id:'b2', ttl:'มื้อกลางวัน', tm:'12:00', menu:'โปรตีน + ผัก + ข้าวกล้อง'},
+    {id:'vitpm', ttl:'วิตามิน D2-K3, น้ำมันตับปลา, E, Zinc, CoQ10', tm:'12:00', menu:'ทานพร้อมมื้อกลางวัน (มีไขมัน ช่วยดูดซึม)'},
+    {id:'pm', ttl:'ว่ายน้ำเบา ๆ (โซน 1-2)', tm:'16:00–17:00', menu:'ว่ายท่ากบ/ฟรีสไตล์ช้าๆ คุม HR ไม่เกิน 127 bpm'},
+    {id:'b3', ttl:'มื้อเย็น', tm:'17:00–17:30', menu:'โปรตีนสูง (ฟื้นฟูกล้ามเนื้อ) + ผัก ทานหลังออกกำลังกาย'},
+  ],
+  3: [
+    {id:'am', ttl:'พัก', tm:'06:00–07:00', menu:'พักผ่อน'},
+    {id:'b1', ttl:'มื้อเช้า', tm:'09:30', menu:'โปรตีนสูง + คาร์บ'},
+    {id:'vitam', ttl:'วิตามิน C + โฟเลต', tm:'09:30', menu:'ทานพร้อมมื้อเช้า'},
+    {id:'b2', ttl:'มื้อกลางวัน', tm:'12:00', menu:'โปรตีน + ผัก + ข้าวกล้อง'},
+    {id:'vitpm', ttl:'วิตามิน D2-K3, น้ำมันตับปลา, E, Zinc, CoQ10', tm:'12:00', menu:'ทานพร้อมมื้อกลางวัน (มีไขมัน ช่วยดูดซึม)'},
+    {id:'pm', ttl:'คาร์ดิโอเบา ๆ', tm:'16:00–17:00', menu:'เดินเร็ว 20 นาที'},
+    {id:'b3', ttl:'มื้อเย็น', tm:'17:00–17:30', menu:'โปรตีน + ผัก'},
+  ],
+  4: [
+    {id:'am', ttl:'คาร์ดิโอเบา ๆ', tm:'06:00–07:00', menu:'เดินเร็ว/คาร์ดิโอ 30 นาที'},
+    {id:'b1', ttl:'มื้อเช้า', tm:'09:30', menu:'โปรตีนสูง + คาร์บ'},
+    {id:'vitam', ttl:'วิตามิน C + โฟเลต', tm:'09:30', menu:'ทานพร้อมมื้อเช้า'},
+    {id:'b2', ttl:'มื้อกลางวัน', tm:'12:00', menu:'โปรตีน + ผัก + ข้าวกล้อง'},
+    {id:'vitpm', ttl:'วิตามิน D2-K3, น้ำมันตับปลา, E, Zinc, CoQ10', tm:'12:00', menu:'ทานพร้อมมื้อกลางวัน (มีไขมัน ช่วยดูดซึม)'},
+    {id:'pm', ttl:'ว่ายน้ำเบา ๆ (โซน 1-2)', tm:'16:00–17:00', menu:'ว่ายท่ากบ/ฟรีสไตล์ช้าๆ คุม HR ไม่เกิน 127 bpm'},
+    {id:'b3', ttl:'มื้อเย็น', tm:'17:00–17:30', menu:'โปรตีนสูง (ฟื้นฟูกล้ามเนื้อ) + ผัก ทานหลังออกกำลังกาย'},
+  ],
+  5: [
+    {id:'am', ttl:'คาร์ดิโอยาวขึ้น', tm:'06:00–07:00', menu:'เดิน/ปั่นจักรยาน 40-45 นาที'},
+    {id:'b1', ttl:'มื้อเช้า', tm:'09:30', menu:'โปรตีนสูง + คาร์บ'},
+    {id:'vitam', ttl:'วิตามิน C + โฟเลต', tm:'09:30', menu:'ทานพร้อมมื้อเช้า'},
+    {id:'b2', ttl:'มื้อกลางวัน', tm:'12:00', menu:'โปรตีน + ผัก + ข้าวกล้อง'},
+    {id:'vitpm', ttl:'วิตามิน D2-K3, น้ำมันตับปลา, E, Zinc, CoQ10', tm:'12:00', menu:'ทานพร้อมมื้อกลางวัน (มีไขมัน ช่วยดูดซึม)'},
+    {id:'pm', ttl:'พัก', tm:'16:00–17:00', menu:'พักผ่อน'},
+    {id:'b3', ttl:'มื้อเย็น', tm:'17:00–17:30', menu:'โปรตีน + ผัก'},
+  ],
+  6: [
+    {id:'am', ttl:'พักเต็มที่', tm:'06:00–07:00', menu:'พักผ่อน'},
+    {id:'b1', ttl:'มื้อเช้า', tm:'09:30', menu:'โปรตีนสูง + คาร์บ'},
+    {id:'vitam', ttl:'วิตามิน C + โฟเลต', tm:'09:30', menu:'ทานพร้อมมื้อเช้า'},
+    {id:'b2', ttl:'มื้อกลางวัน', tm:'12:00', menu:'โปรตีน + ผัก + ข้าวกล้อง'},
+    {id:'vitpm', ttl:'วิตามิน D2-K3, น้ำมันตับปลา, E, Zinc, CoQ10', tm:'12:00', menu:'ทานพร้อมมื้อกลางวัน (มีไขมัน ช่วยดูดซึม)'},
+    {id:'pm', ttl:'พักเต็มที่', tm:'16:00–17:00', menu:'พักผ่อน'},
+    {id:'b3', ttl:'มื้อเย็น', tm:'17:00–17:30', menu:'โปรตีน + ผัก'},
+  ],
+};
+
+let state = { week: 1, day: 0 };
+let allChecks = {};       // { "week-day": { taskid: bool } }
+let dailyWeights = {};    // { "week-day": number }
+let dailyExercise = {};   // { "week-day": { am:{type,custom,time,duration}, pm:{...} } }
+let dailyMeals = {};      // { "week-day": { b1:{choice,custom}, b2:{...}, b3:{...} } }
+let startDate = '2026-08-28';
+let saveQueued = null;
+
+function parseISO(s){ return new Date(s + 'T00:00:00'); }
+function toISO(d){
+  const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), day = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+function dateForWeekDay(week, day){
+  const start = parseISO(startDate);
+  const offset = (week-1)*7 + day;
+  const d = new Date(start);
+  d.setDate(d.getDate() + offset);
+  return d;
+}
+function formatDateShort(d){
+  const days = ["อา","จ","อ","พ","พฤ","ศ","ส"];
+  return `${days[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`;
+}
+
+// Target line follows the plan for the first TOTAL_WEEKS, then holds flat at END_W (maintenance)
+function targetForWeek(w){
+  const frac = Math.min(w / TOTAL_WEEKS, 1);
+  return START_W - (START_W-END_W) * frac;
+}
+
+function weekAverage(week){
+  const vals = [];
+  for(let d=0; d<7; d++){
+    const v = dailyWeights[`${week}-${d}`];
+    if(v !== undefined) vals.push(v);
+  }
+  if(!vals.length) return null;
+  return vals.reduce((a,b)=>a+b,0) / vals.length;
+}
+
+async function loadAll(){
+  // Data (checks/weights/exercise/meals) is NOT loaded from local storage in this
+  // standalone build — it lives only in the Google Sheet. init() calls pullFromSheet()
+  // to populate everything before the first render.
+  try{ startDate = localStorage.getItem('start-date') || startDate; }catch(e){}
+  try{ const v = localStorage.getItem('plan-weeks'); if(v) TOTAL_WEEKS = parseInt(v,10) || TOTAL_WEEKS; }catch(e){}
+  try{ const v = localStorage.getItem('target-weight'); if(v) END_W = parseFloat(v) || END_W; }catch(e){}
+  try{ const v = localStorage.getItem('start-weight'); if(v) START_W = parseFloat(v) || START_W; }catch(e){}
+}
+
+// Checklist/weight/exercise/meal changes are pushed straight to the Google Sheet
+// (see pushDayToSheet) — there is no local persistence layer in this build.
+function saveChecks(){ /* no-op: pushDayToSheet() handles persistence */ }
+async function saveWeights(){ /* no-op: pushDayToSheet() handles persistence */ }
+async function saveExercise(){ /* no-op: pushDayToSheet() handles persistence */ }
+async function saveMeals(){ /* no-op: pushDayToSheet() handles persistence */ }
+
+// Settings (plan dates/weights) are device-local preferences, kept in localStorage
+// since they're not part of the Sheet's per-day row schema.
+async function saveStartDate(){ try{ localStorage.setItem('start-date', startDate); }catch(e){} }
+async function savePlanWeeks(){ try{ localStorage.setItem('plan-weeks', String(TOTAL_WEEKS)); }catch(e){} }
+async function saveTargetWeight(){ try{ localStorage.setItem('target-weight', String(END_W)); }catch(e){} }
+async function saveStartWeight(){ try{ localStorage.setItem('start-weight', String(START_W)); }catch(e){} }
+
+// ---- Google Sheets sync ----
+function exLabel(e){ return e && e.type ? e.type : ''; }
+function mealLabel(m){ if(!m) return ''; return (m.choice === 'อื่นๆ' && m.custom) ? m.custom : (m.choice || ''); }
+
+function buildRowValues(week, day){
+  const key = `${week}-${day}`;
+  const wt = dailyWeights[key];
+  const ex = dailyExercise[key] || {};
+  const meal = dailyMeals[key] || {};
+  const dayCheck = allChecks[key] || {};
+  const doneIds = Object.keys(dayCheck).filter(id => dayCheck[id]);
+  return {
+    'สัปดาห์': week,
+    'วัน': DAYS[day],
+    'น้ำหนัก (กก.)': wt !== undefined ? wt : '',
+    'ออกกำลังกายเช้า': exLabel(ex.am),
+    'เวลาเช้า': ex.am && ex.am.time ? ex.am.time : '',
+    'นาทีเช้า': ex.am && ex.am.duration !== undefined ? ex.am.duration : '',
+    'ออกกำลังกายเย็น': exLabel(ex.pm),
+    'เวลาเย็น': ex.pm && ex.pm.time ? ex.pm.time : '',
+    'นาทีเย็น': ex.pm && ex.pm.duration !== undefined ? ex.pm.duration : '',
+    'มื้อเช้า': mealLabel(meal.b1),
+    'มื้อกลางวัน': mealLabel(meal.b2),
+    'มื้อเย็น': mealLabel(meal.b3),
+    'งานสำเร็จ': doneIds.length,
+    'งานทั้งหมด': DAY_TASKS[day].length,
+    'รายการที่ทำสำเร็จ (ids)': doneIds.join(' ')
+  };
+}
+
+let sheetPushQueued = null;
+function pushDayToSheet(week, day){
+  if(!SHEET_API_URL) return;
+  clearTimeout(sheetPushQueued);
+  sheetPushQueued = setTimeout(async () => {
+    const dateStr = toISO(dateForWeekDay(week, day));
+    const payload = { date: dateStr, values: buildRowValues(week, day) };
+    try{
+      await fetch(SHEET_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // avoids CORS preflight against Apps Script
+        body: JSON.stringify(payload)
+      });
+    }catch(e){
+      console.error('sheet sync failed', e);
+    }
+  }, 400);
+}
+
+async function pullFromSheet(){
+  if(!SHEET_API_URL) return { ok:false };
+  const msg = document.getElementById('syncMsg');
+  if(msg) msg.textContent = 'กำลังซิงก์...';
+  try{
+    const res = await fetch(SHEET_API_URL, { method: 'GET' });
+    const data = await res.json();
+    if(!data || !data.ok || !Array.isArray(data.rows)){
+      if(msg) msg.textContent = 'ซิงก์ไม่สำเร็จ (รูปแบบข้อมูลไม่ถูกต้อง)';
+      return { ok:false };
+    }
+    data.rows.forEach(row => {
+      const dateStr = row['วันที่'];
+      if(!dateStr) return;
+      const wd = weekDayFromISO(dateStr);
+      if(!wd) return;
+      const key = `${wd.week}-${wd.day}`;
+      if(row['น้ำหนัก (กก.)'] !== '' && row['น้ำหนัก (กก.)'] !== undefined){
+        const v = parseFloat(row['น้ำหนัก (กก.)']);
+        if(!isNaN(v)) dailyWeights[key] = v;
+      }
+      const am = { type: row['ออกกำลังกายเช้า'] || '', time: row['เวลาเช้า'] || '', duration: row['นาทีเช้า'] !== '' ? parseInt(row['นาทีเช้า'],10) : undefined };
+      const pm = { type: row['ออกกำลังกายเย็น'] || '', time: row['เวลาเย็น'] || '', duration: row['นาทีเย็น'] !== '' ? parseInt(row['นาทีเย็น'],10) : undefined };
+      if(am.type || am.time || am.duration !== undefined || pm.type || pm.time || pm.duration !== undefined){
+        if(!dailyExercise[key]) dailyExercise[key] = {};
+        if(am.type || am.time || am.duration !== undefined) dailyExercise[key].am = am;
+        if(pm.type || pm.time || pm.duration !== undefined) dailyExercise[key].pm = pm;
+      }
+      const b1 = row['มื้อเช้า'], b2 = row['มื้อกลางวัน'], b3 = row['มื้อเย็น'];
+      if(b1 || b2 || b3){
+        if(!dailyMeals[key]) dailyMeals[key] = {};
+        if(b1) dailyMeals[key].b1 = { choice: b1, custom: '' };
+        if(b2) dailyMeals[key].b2 = { choice: b2, custom: '' };
+        if(b3) dailyMeals[key].b3 = { choice: b3, custom: '' };
+      }
+      const idsStr = row['รายการที่ทำสำเร็จ (ids)'];
+      if(idsStr){
+        const ids = String(idsStr).split(' ').filter(Boolean);
+        const dayCheck = {};
+        ids.forEach(id => { dayCheck[id] = true; });
+        allChecks[key] = dayCheck;
+      }
+    });
+    await saveWeights();
+    await saveExercise();
+    await saveMeals();
+    if(msg) msg.textContent = `ซิงก์แล้ว (${data.rows.length} แถว)`;
+    setTimeout(()=>{ if(msg) msg.textContent=''; }, 3000);
+    return { ok:true };
+  }catch(e){
+    console.error('sheet pull failed', e);
+    if(msg) msg.textContent = 'ซิงก์ไม่สำเร็จ ลองใหม่อีกครั้ง';
+    return { ok:false };
+  }
+}
+
+function weekDayFromISO(dateStr){
+  const start = parseISO(startDate);
+  const target = parseISO(dateStr);
+  if(isNaN(target.getTime())) return null;
+  const diffDays = Math.round((target - start) / 86400000);
+  if(diffDays < 0) return null;
+  const week = Math.floor(diffDays/7) + 1;
+  const day = ((diffDays % 7) + 7) % 7;
+  return { week, day };
+}
+
+function updateHeaderSub(){
+  document.getElementById('headerSub').textContent = `IF 16:8 · 09:30–17:30 น. · เป้าหมาย ${END_W.toFixed(1)} กก.`;
+}
+
+let weekChecks = {};
+
+function loadWeekChecksFromMemory(week){
+  const out = {};
+  for(let d=0; d<7; d++){
+    const key = `${week}-${d}`;
+    if(allChecks[key]) out[d] = allChecks[key];
+  }
+  return out;
+}
+
+async function renderWeek(){
+  document.getElementById('weekLabel').innerHTML = `สัปดาห์ ${state.week}<small id="weekSub"></small>`;
+  const tgt = targetForWeek(state.week);
+  document.getElementById('weekSub').textContent = `เป้าหมายปลายสัปดาห์ ~${tgt.toFixed(1)} กก.`;
+
+  weekChecks = loadWeekChecksFromMemory(state.week);
+
+  renderDayTabs();
+  renderDayDate();
+  renderTasks();
+  renderRing();
+  renderWeightInput();
+  renderWeekSummary();
+}
+
+function renderDayDate(){
+  const d = dateForWeekDay(state.week, state.day);
+  document.getElementById('dayDate').textContent = formatDateShort(d);
+}
+
+function renderDayTabs(){
+  const el = document.getElementById('dayTabs');
+  el.innerHTML = '';
+  DAYS.forEach((name, i) => {
+    const btn = document.createElement('button');
+    const dayDone = weekChecks[i] ? Object.values(weekChecks[i]).filter(Boolean).length : 0;
+    btn.className = i === state.day ? 'active' : '';
+    btn.innerHTML = name + (dayDone === DAY_TASKS[i].length ? '<span class="dot"></span>' : '');
+    btn.onclick = () => {
+      state.day = i;
+      renderDayTabs();
+      renderDayDate();
+      renderTasks();
+      renderWeightInput();
+    };
+    el.appendChild(btn);
+  });
+}
+
+function mealOptionsHtml(taskId, selected){
+  return (MEAL_OPTIONS[taskId]||[]).map(o => `<option value="${o}" ${o===selected?'selected':''}>${o}</option>`).join('');
+}
+
+function renderTasks(){
+  const el = document.getElementById('taskList');
+  el.innerHTML = '';
+  const tasks = DAY_TASKS[state.day];
+  const dayState = weekChecks[state.day] || {};
+  const key = `${state.week}-${state.day}`;
+  const exEntry = dailyExercise[key] || {};
+  const mealEntry = dailyMeals[key] || {};
+
+  tasks.forEach(t => {
+    const done = !!dayState[t.id];
+    let ttl = t.ttl, menu = t.menu, tm = t.tm;
+    let editHtml = '';
+
+    if(t.id === 'am' || t.id === 'pm'){
+      const ex = exEntry[t.id];
+      const recType = (RECOMMENDED_TYPE[state.day] && RECOMMENDED_TYPE[state.day][t.id]) || EXERCISE_TYPES[0];
+      const recDur = (RECOMMENDED_DURATION[state.day] && RECOMMENDED_DURATION[state.day][t.id]) || '';
+      const recLabel = recDur ? `${recType} (${recDur})` : recType;
+      if(ex && (ex.type || ex.duration || ex.time)){
+        ttl = ex.type ? ex.type : 'ออกกำลังกาย';
+        tm = ex.time || t.tm;
+        menu = ex.duration ? `ระยะเวลา ~${ex.duration} นาที` : `แนะนำ: ${recLabel}`;
+      } else {
+        ttl = 'ออกกำลังกาย';
+        menu = `แนะนำ: ${recLabel}`;
+      }
+      const dlId = `exdl-${t.id}-${state.day}`;
+      const otherTypes = EXERCISE_TYPES.filter(x => x !== recType);
+      const dlOptions = `<option value="${recType}">${recType} (แนะนำ${recDur ? ' ' + recDur : ''})</option>`
+        + otherTypes.map(x => `<option value="${x}">${x}</option>`).join('');
+      editHtml = `
+        <div class="taskedit">
+          <input class="full" type="text" list="${dlId}" data-role="ex-type" data-tid="${t.id}" placeholder="แนะนำ: ${recLabel}" value="${ex && ex.type ? ex.type.replace(/"/g,'&quot;') : ''}">
+          <datalist id="${dlId}">${dlOptions}</datalist>
+          <input class="time" type="time" data-role="ex-time" data-tid="${t.id}" value="${ex && ex.time ? ex.time : ''}">
+          <input class="dur" type="text" inputmode="numeric" data-role="ex-dur" data-tid="${t.id}" placeholder="นาที${recDur ? ' (แนะนำ ' + recDur + ')' : ''}" value="${ex && ex.duration !== undefined ? ex.duration : ''}">
+        </div>`;
+    }
+
+    if(t.id === 'b1' || t.id === 'b2' || t.id === 'b3'){
+      const meal = mealEntry[t.id];
+      if(meal && (meal.choice || meal.custom)){
+        const label = (meal.choice === 'อื่นๆ' && meal.custom) ? meal.custom : meal.choice;
+        if(label){ menu = label; }
+      }
+      const curChoice = meal ? meal.choice : '';
+      editHtml = `
+        <div class="taskedit">
+          <select class="full" data-role="meal-choice" data-tid="${t.id}">
+            <option value="">— เลือกเมนู —</option>
+            ${mealOptionsHtml(t.id, curChoice)}
+          </select>
+          <input class="full" type="text" data-role="meal-custom" data-tid="${t.id}" placeholder="ระบุเอง (ถ้าเลือกอื่นๆ)" value="${meal && meal.custom ? meal.custom.replace(/"/g,'&quot;') : ''}" style="${curChoice==='อื่นๆ'?'':'display:none;'}">
+        </div>`;
+    }
+
+    const row = document.createElement('div');
+    row.className = 'task' + (done ? ' done' : '');
+    row.innerHTML = `
+      <div class="taskhead">
+        <div class="box"></div>
+        <div class="txt">
+          <div class="ttl">${ttl}</div>
+          <div class="tm">${tm}</div>
+          <div class="menu">${menu}</div>
+        </div>
+      </div>
+      ${editHtml}`;
+
+    row.querySelector('.taskhead').onclick = () => {
+      const cur = weekChecks[state.day] || {};
+      cur[t.id] = !cur[t.id];
+      weekChecks[state.day] = cur;
+      allChecks[key] = cur;
+      saveChecks();
+      pushDayToSheet(state.week, state.day);
+      renderTasks();
+      renderDayTabs();
+      renderRing();
+    };
+
+    // Exercise controls
+    const exType = row.querySelector('[data-role="ex-type"]');
+    const exTime = row.querySelector('[data-role="ex-time"]');
+    const exDur = row.querySelector('[data-role="ex-dur"]');
+    if(exType){
+      const save = () => saveExerciseField(t.id, { type: exType.value, time: exTime.value, duration: exDur.value ? parseInt(exDur.value,10) : undefined });
+      exType.onchange = save;
+      exTime.onchange = save;
+      exDur.onchange = save;
+    }
+
+    // Meal controls
+    const mealChoice = row.querySelector('[data-role="meal-choice"]');
+    const mealCustom = row.querySelector('[data-role="meal-custom"]');
+    if(mealChoice){
+      mealChoice.onchange = () => {
+        mealCustom.style.display = mealChoice.value === 'อื่นๆ' ? 'block' : 'none';
+        saveMealField(t.id, { choice: mealChoice.value, custom: mealCustom.value });
+      };
+      mealCustom.onchange = () => saveMealField(t.id, { choice: mealChoice.value, custom: mealCustom.value });
+    }
+
+    el.appendChild(row);
+  });
+}
+
+function saveExerciseField(taskId, data){
+  const key = `${state.week}-${state.day}`;
+  if(!dailyExercise[key]) dailyExercise[key] = {};
+  dailyExercise[key][taskId] = data;
+  saveExercise();
+  pushDayToSheet(state.week, state.day);
+  renderTasks();
+}
+function saveMealField(taskId, data){
+  const key = `${state.week}-${state.day}`;
+  if(!dailyMeals[key]) dailyMeals[key] = {};
+  dailyMeals[key][taskId] = data;
+  saveMeals();
+  pushDayToSheet(state.week, state.day);
+  renderTasks();
+}
+
+function renderRing(){
+  let done = 0, total = 0;
+  for(let d=0; d<7; d++){
+    const ds = weekChecks[d] || {};
+    total += DAY_TASKS[d].length;
+    done += Object.values(ds).filter(Boolean).length;
+  }
+  const pct = total ? Math.round((done/total)*100) : 0;
+  const circumference = 201;
+  const offset = circumference - (circumference * pct / 100);
+  document.getElementById('ringProgress').style.strokeDashoffset = offset;
+  document.getElementById('ringPct').textContent = pct + '%';
+  document.getElementById('doneCount').textContent = `${done}/${total}`;
+}
+
+function renderWeightInput(){
+  const v = dailyWeights[`${state.week}-${state.day}`];
+  document.getElementById('weightInput').value = v !== undefined ? v : '';
+  const total = Object.keys(dailyWeights).length;
+  const dbg = document.getElementById('debugLine');
+  if(dbg) dbg.textContent = `มีข้อมูลน้ำหนักทั้งหมด ${total} วัน (เก็บใน Google Sheet)`;
+}
+
+function renderWeekSummary(){
+  const avg = weekAverage(state.week);
+  const count = [0,1,2,3,4,5,6].filter(d => dailyWeights[`${state.week}-${d}`] !== undefined).length;
+  document.getElementById('weekAvgNum').textContent = avg !== null ? avg.toFixed(1) + ' กก.' : '–';
+  document.getElementById('weekAvgCount').textContent = count;
+
+  const grid = document.getElementById('miniGrid');
+  grid.innerHTML = '';
+  const shortDays = ['จ','อ','พ','พฤ','ศ','ส','อา'];
+  shortDays.forEach((label, i) => {
+    const v = dailyWeights[`${state.week}-${i}`];
+    const cell = document.createElement('div');
+    cell.className = 'minicell' + (v===undefined ? ' empty' : '') + (i===state.day ? ' today' : '');
+    cell.innerHTML = `<div class="d">${label}</div><div class="v">${v!==undefined ? v.toFixed(1) : '–'}</div>`;
+    grid.appendChild(cell);
+  });
+}
+
+function renderChart(){
+  const svg = document.getElementById('chart');
+  const W = 480, H = 230;
+  const padL = 34, padR = 12, padT = 12, padB = 24;
+  const PLAN_DAYS = TOTAL_WEEKS * 7; // sloped portion of the target line
+
+  // Gather every logged day across all weeks the person has used, however far past the plan
+  const points = [];
+  let maxWeekLogged = TOTAL_WEEKS;
+  Object.keys(dailyWeights).forEach(key => {
+    const w = parseInt(key.split('-')[0], 10);
+    if(w > maxWeekLogged) maxWeekLogged = w;
+  });
+  for(let w=1; w<=maxWeekLogged; w++){
+    for(let d=0; d<7; d++){
+      const v = dailyWeights[`${w}-${d}`];
+      if(v !== undefined) points.push({ dayIdx: (w-1)*7 + d + 1, v });
+    }
+  }
+  points.sort((a,b) => a.dayIdx - b.dayIdx);
+  const vals = points.map(p => p.v);
+
+  // Chart extends to cover whatever has actually been logged, even past the planned weeks
+  const latestDayIdx = points.length ? points[points.length-1].dayIdx : PLAN_DAYS;
+  const CHART_DAYS = Math.max(PLAN_DAYS, latestDayIdx);
+
+  let yMin = Math.floor(Math.min(END_W, ...(vals.length ? vals : [END_W])) - 1);
+  let yMax = Math.ceil(Math.max(START_W, ...(vals.length ? vals : [START_W])) + 1);
+  if(yMax - yMin < 4) yMax = yMin + 4;
+
+  const xs = dayIdx => padL + (W-padL-padR) * (dayIdx-1)/(CHART_DAYS-1);
+  const ys = val => H-padB - (H-padT-padB) * (val-yMin)/(yMax-yMin);
+  // Target line follows the plan's rate to day PLAN_DAYS, then holds flat at END_W (maintenance)
+  const targetForDay = d => d <= PLAN_DAYS
+    ? START_W - (START_W-END_W) * (d-1)/(PLAN_DAYS-1)
+    : END_W;
+
+  const range = yMax - yMin;
+  const step = range <= 8 ? 1 : range <= 20 ? 2 : 5;
+  let gridLines = '', yLabels = '';
+  for(let gv = Math.ceil(yMin/step)*step; gv <= yMax; gv += step){
+    const y = ys(gv);
+    gridLines += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W-padR}" y2="${y.toFixed(1)}" stroke="#E4E1D8" stroke-width="1"/>`;
+    yLabels += `<text x="${padL-6}" y="${(y+3).toFixed(1)}" text-anchor="end" font-size="9" fill="#6B7268">${gv}</text>`;
+  }
+
+  const weeksShown = Math.ceil(CHART_DAYS/7);
+  const labelStep = Math.max(2, Math.ceil(weeksShown/20));
+  let xLabels = '';
+  for(let w=1; w<=weeksShown; w+=labelStep){
+    const x = xs((w-1)*7 + 1);
+    xLabels += `<text x="${x.toFixed(1)}" y="${H-padB+14}" text-anchor="middle" font-size="9" fill="#6B7268">W${w}</text>`;
+  }
+
+  const axes = `
+    <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H-padB}" stroke="#C7C3B7" stroke-width="1"/>
+    <line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="#C7C3B7" stroke-width="1"/>
+  `;
+
+  // Target line: sloped to the plan end, then flat afterward if the chart extends further
+  let target = `M ${xs(1).toFixed(1)} ${ys(targetForDay(1)).toFixed(1)}`;
+  target += ` L ${xs(Math.min(PLAN_DAYS, CHART_DAYS)).toFixed(1)} ${ys(targetForDay(Math.min(PLAN_DAYS, CHART_DAYS))).toFixed(1)}`;
+  if(CHART_DAYS > PLAN_DAYS){
+    target += ` L ${xs(CHART_DAYS).toFixed(1)} ${ys(END_W).toFixed(1)}`;
+  }
+
+  let actual = '';
+  points.forEach((p,i) => { actual += (i===0?'M ':'L ') + xs(p.dayIdx).toFixed(1) + ' ' + ys(p.v).toFixed(1) + ' '; });
+
+  let dots = '';
+  points.forEach(p => { dots += `<circle cx="${xs(p.dayIdx).toFixed(1)}" cy="${ys(p.v).toFixed(1)}" r="2.8" fill="#5C7A6B"/>`; });
+
+  // Distinct marker for the target weight, placed where the plan reaches it
+  const tgtX = xs(PLAN_DAYS);
+  const tgtY = ys(END_W);
+  const targetMarker = `
+    <circle cx="${tgtX.toFixed(1)}" cy="${tgtY.toFixed(1)}" r="5" fill="#C97A5C" stroke="#fff" stroke-width="1.5"/>
+    <text x="${tgtX.toFixed(1)}" y="${(tgtY-9).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="700" fill="#C97A5C">เป้าหมาย ${END_W.toFixed(1)} กก.</text>
+  `;
+
+  svg.innerHTML = `
+    ${gridLines}
+    ${axes}
+    ${yLabels}
+    ${xLabels}
+    <path d="${target}" fill="none" stroke="#C97A5C" stroke-width="2" stroke-dasharray="5,4" opacity="0.7"/>
+    ${actual ? `<path d="${actual}" fill="none" stroke="#5C7A6B" stroke-width="2"/>` : ''}
+    ${dots}
+    ${targetMarker}
+    ${points.length === 0 ? `<text x="${(padL+W-padR)/2}" y="${(padT+H-padB)/2}" text-anchor="middle" class="chartempty">ยังไม่มีน้ำหนักบันทึก — กรอกด้านบนแล้วกดบันทึก</text>` : ''}
+  `;
+
+  const latest = points.length ? points[points.length-1].v : null;
+  document.getElementById('statCurrent').textContent = latest !== null ? latest.toFixed(1) : '–';
+  document.getElementById('statLost').textContent = latest !== null ? (START_W - latest).toFixed(1) : '–';
+  document.getElementById('statLeft').textContent = latest !== null ? Math.max(0, latest - END_W).toFixed(1) : '–';
+}
+
+document.getElementById('startDateInput').onchange = async () => {
+  startDate = document.getElementById('startDateInput').value || startDate;
+  await saveStartDate();
+  renderDayDate();
+  document.getElementById('weekLabel').innerHTML = `สัปดาห์ ${state.week}<small id="weekSub"></small>`;
+  const tgt = targetForWeek(state.week);
+  document.getElementById('weekSub').textContent = `เป้าหมายปลายสัปดาห์ ~${tgt.toFixed(1)} กก.`;
+};
+
+document.getElementById('planWeeksInput').onchange = async () => {
+  const v = parseInt(document.getElementById('planWeeksInput').value, 10);
+  if(!v || v < 1){ document.getElementById('planWeeksInput').value = TOTAL_WEEKS; return; }
+  TOTAL_WEEKS = v;
+  await savePlanWeeks();
+  document.getElementById('weekLabel').innerHTML = `สัปดาห์ ${state.week}<small id="weekSub"></small>`;
+  const tgt = targetForWeek(state.week);
+  document.getElementById('weekSub').textContent = `เป้าหมายปลายสัปดาห์ ~${tgt.toFixed(1)} กก.`;
+  renderChart();
+};
+
+document.getElementById('targetWeightInput').onchange = async () => {
+  const v = parseFloat(document.getElementById('targetWeightInput').value);
+  if(isNaN(v) || v <= 0){ document.getElementById('targetWeightInput').value = END_W; return; }
+  END_W = v;
+  await saveTargetWeight();
+  updateHeaderSub();
+  document.getElementById('weekLabel').innerHTML = `สัปดาห์ ${state.week}<small id="weekSub"></small>`;
+  const tgt = targetForWeek(state.week);
+  document.getElementById('weekSub').textContent = `เป้าหมายปลายสัปดาห์ ~${tgt.toFixed(1)} กก.`;
+  renderChart();
+};
+
+document.getElementById('startWeightInput').onchange = async () => {
+  const v = parseFloat(document.getElementById('startWeightInput').value);
+  if(isNaN(v) || v <= 0){ document.getElementById('startWeightInput').value = START_W; return; }
+  START_W = v;
+  await saveStartWeight();
+  document.getElementById('weekLabel').innerHTML = `สัปดาห์ ${state.week}<small id="weekSub"></small>`;
+  const tgt = targetForWeek(state.week);
+  document.getElementById('weekSub').textContent = `เป้าหมายปลายสัปดาห์ ~${tgt.toFixed(1)} กก.`;
+  renderChart();
+};
+
+document.getElementById('prevWeek').onclick = () => {
+  if(state.week > 1){ state.week--; renderWeek(); }
+};
+document.getElementById('nextWeek').onclick = () => {
+  if(state.week < NAV_MAX_WEEKS){ state.week++; renderWeek(); }
+};
+
+document.getElementById('saveWeight').onclick = async () => {
+  const v = parseFloat(document.getElementById('weightInput').value);
+  const msg = document.getElementById('savedMsg');
+  if(isNaN(v)){ msg.textContent = 'กรุณาใส่ตัวเลขน้ำหนัก'; return; }
+  dailyWeights[`${state.week}-${state.day}`] = v;
+  renderWeekSummary();
+  renderChart();
+  pushDayToSheet(state.week, state.day);
+  try{
+    await saveWeights();
+    msg.textContent = 'บันทึกแล้ว';
+  }catch(e){
+    msg.textContent = 'แสดงผลแล้ว กำลังลองบันทึกอีกครั้งเบื้องหลัง...';
+  }
+  setTimeout(()=>{ msg.textContent=''; }, 2500);
+};
+
+document.getElementById('exportBtn').onclick = () => {
+  const rows = [['วันที่','สัปดาห์','วัน','น้ำหนัก (กก.)','ออกกำลังกายเช้า','เวลา','นาที','ออกกำลังกายเย็น','เวลา','นาที','มื้อเช้า','มื้อกลางวัน','มื้อเย็น','งานสำเร็จ','งานทั้งหมด']];
+  let maxWeek = TOTAL_WEEKS;
+  [dailyWeights, allChecks, dailyExercise, dailyMeals].forEach(store => {
+    Object.keys(store).forEach(k => {
+      const w = parseInt(k.split('-')[0], 10);
+      if(w > maxWeek) maxWeek = w;
+    });
+  });
+  for(let w=1; w<=maxWeek; w++){
+    for(let d=0; d<7; d++){
+      const key = `${w}-${d}`;
+      const wt = dailyWeights[key];
+      const ex = dailyExercise[key] || {};
+      const meal = dailyMeals[key] || {};
+      const dayCheck = allChecks[key] || {};
+      const doneIds = Object.keys(dayCheck).filter(id => dayCheck[id]);
+      const totalTasks = DAY_TASKS[d].length;
+      if(wt === undefined && doneIds.length === 0 && !ex.am && !ex.pm && !meal.b1 && !meal.b2 && !meal.b3) continue;
+      const exLabel = e => e ? ((e.type==='อื่นๆ' && e.custom) ? e.custom : (e.type||'')) : '';
+      const mealLabel = m => m ? ((m.choice==='อื่นๆ' && m.custom) ? m.custom : (m.choice||'')) : '';
+      rows.push([
+        toISO(dateForWeekDay(w,d)), w, DAYS[d],
+        wt !== undefined ? wt.toFixed(1) : '',
+        exLabel(ex.am), ex.am && ex.am.time ? ex.am.time : '', ex.am && ex.am.duration !== undefined ? ex.am.duration : '',
+        exLabel(ex.pm), ex.pm && ex.pm.time ? ex.pm.time : '', ex.pm && ex.pm.duration !== undefined ? ex.pm.duration : '',
+        mealLabel(meal.b1), mealLabel(meal.b2), mealLabel(meal.b3),
+        doneIds.length, totalTasks
+      ]);
+    }
+  }
+  const csv = rows.map(r => r.map(cell => `"${String(cell).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'weight-tracker-data.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+};
+
+document.getElementById('syncBtn').onclick = async () => {
+  const ok = await pullFromSheet();
+  if(ok && ok.ok){
+    await renderWeek();
+    renderChart();
+  }
+};
+
+document.getElementById('resetBtn').onclick = async () => {
+  if(!confirm('ล้างข้อมูลที่แสดงในหน้านี้ (ไม่ได้ลบแถวใน Google Sheet — ต้องลบเองในชีตถ้าต้องการ)? ')) return;
+  allChecks = {}; dailyWeights = {}; dailyExercise = {}; dailyMeals = {};
+  state = {week:1, day:0};
+  await renderWeek();
+  renderChart();
+};
+
+async function init(){
+  await loadAll();
+  document.getElementById('startDateInput').value = startDate;
+  document.getElementById('planWeeksInput').value = TOTAL_WEEKS;
+  document.getElementById('startWeightInput').value = START_W;
+  document.getElementById('targetWeightInput').value = END_W;
+  updateHeaderSub();
+  // This build has no local cache — the Google Sheet is the only source of truth,
+  // so pull it before the first render.
+  await pullFromSheet();
+  await renderWeek();
+  renderChart();
+}
+init();
+</script>
+</body>
+</html>
